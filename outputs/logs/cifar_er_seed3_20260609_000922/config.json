@@ -1,0 +1,12 @@
+{
+    "epochs": 30,
+    "lambda_ewc": 0.3,
+    "lambda_feat": 0.5,
+    "lambda_kd": 0.1,
+    "use_replay": true,
+    "use_logit_distill": false,
+    "use_feature_distill": false,
+    "use_ewc": false,
+    "memory_size": 10000,
+    "seed": 3
+}

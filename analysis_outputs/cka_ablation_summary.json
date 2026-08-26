@@ -1,0 +1,33 @@
+{
+  "summary": [
+    {
+      "method": "derpp",
+      "method_label": "DER++",
+      "mean_cka": 0.5368397076731914,
+      "std_cka": 0.03346736937048422
+    },
+    {
+      "method": "ours_no_feat",
+      "method_label": "Ours w/o Feature",
+      "mean_cka": 0.666536861476752,
+      "std_cka": 0.010223497622172227
+    },
+    {
+      "method": "ours_no_ewc",
+      "method_label": "Ours w/o EWC",
+      "mean_cka": 0.66588668924911,
+      "std_cka": 0.01260510187989007
+    },
+    {
+      "method": "ours",
+      "method_label": "Ours Full",
+      "mean_cka": 0.673389731238057,
+      "std_cka": 0.010350973746195586
+    }
+  ],
+  "p_values": {
+    "ours_vs_derpp": 0.0007673117874805417,
+    "ours_vs_ours_no_feat": 0.017409907394263853,
+    "ours_no_feat_vs_derpp": 0.0010796141053552946
+  }
+}

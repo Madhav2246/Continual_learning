@@ -1,0 +1,8 @@
+{
+    "epochs": 3,
+    "lambda_ewc": 0.4,
+    "lambda_feat": 0.3,
+    "use_ewc": true,
+    "memory_size": 2000,
+    "method": "DNA + FeatureDistillation + EWC"
+}

@@ -1,0 +1,148 @@
+# =====================================================================
+# Gitignore for Continual Learning Research Project
+# =====================================================================
+
+# ---------------------------------------------------------------------
+# Python Virtual Environments & Build Artifacts
+# ---------------------------------------------------------------------
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+env/
+venv/
+.venv/
+ENV/
+env.bak/
+venv.bak/
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+MANIFEST
+
+# ---------------------------------------------------------------------
+# Model Checkpoints & Large Weights (>100MB exceeds GitHub limits)
+# ---------------------------------------------------------------------
+checkpoints/
+outputs/checkpoints/
+*.pth
+*.pt
+*.pwf
+*.ckpt
+*.bin
+*.safetensors
+*.onnx
+*.tflite
+*.h5
+
+# ---------------------------------------------------------------------
+# Datasets & Archive Files (>100MB CIFAR/Tiny-ImageNet raw data)
+# ---------------------------------------------------------------------
+data/
+datasets/
+*.tar
+*.tar.gz
+*.tgz
+*.zip
+*.7z
+*.rar
+*.iso
+
+# ---------------------------------------------------------------------
+# Large Intermediate Numpy Representations / Embeddings (>100MB)
+# ---------------------------------------------------------------------
+analysis_outputs/features/
+*.npy
+*.npz
+*.parquet
+*.feather
+*.hdf5
+
+# ---------------------------------------------------------------------
+# LaTeX Compiler Artifacts (Ignore build cache, keep paper source & PDF)
+# ---------------------------------------------------------------------
+*.aux
+*.bbl
+*.blg
+*.fls
+*.fdb_latexmk
+*.synctex.gz
+*.synctex(busy)
+*.dvi
+*.bcf
+*.run.xml
+*.nav
+*.snm
+*.vrb
+*.lot
+*.lof
+*.idx
+*.ind
+*.ilg
+*.tdo
+*.ent
+*.fmt
+*.fot
+*.maf
+*.mtc*
+*.vtc
+
+# Explicitly ensure LaTeX source and compiled papers are kept
+!*.pdf
+!*.eps
+!*.tex
+!*.bib
+!*.cls
+!*.sty
+
+# ---------------------------------------------------------------------
+# IDEs & System Junk
+# ---------------------------------------------------------------------
+.ipynb_checkpoints
+*-checkpoint.ipynb
+.vscode/
+.idea/
+.cursor/
+*.swp
+*.swo
+*~
+.DS_Store
+.DS_Store?
+._*
+Thumbs.db
+desktop.ini
+$RECYCLE.BIN/
+~$*.docx
+~$*.xlsx
+~$*.pptx
+
+# ---------------------------------------------------------------------
+# Track All Research Experiment Logs, Metrics, CSVs, and Visualizations
+# ---------------------------------------------------------------------
+!outputs/
+!outputs/logs/
+!outputs/logs/**
+!results/
+!results/**
+!figures/
+!figures/**
+!configs/
+!configs/**
+!Springer Conference templates/
+!Springer Conference templates/**
+!analysis_outputs/*.csv
+!analysis_outputs/*.json
+!analysis_outputs/*.png

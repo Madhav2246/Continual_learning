@@ -1,0 +1,7 @@
+{
+    "epochs": 30,
+    "lambda_ewc": 0.3,
+    "lambda_feat": 0.5,
+    "use_ewc": true,
+    "memory_size": 12000
+}

@@ -1,0 +1,11 @@
+{
+  "dataset": "cifar",
+  "method": "ours_no_feat",
+  "seed": 2,
+  "source_log_dir": "outputs\\logs\\cifar_ours_no_feat_seed2_20260609_153105",
+  "summary": {
+    "final_avg_accuracy": 37.39,
+    "backward_transfer": -48.65555555555555,
+    "forward_transfer": 0.0
+  }
+}

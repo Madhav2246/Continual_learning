@@ -1,0 +1,11 @@
+{
+  "dataset": "cifar",
+  "method": "ours_no_ewc",
+  "seed": 4,
+  "source_log_dir": "outputs\\logs\\cifar_ours_no_ewc_seed4_20260610_005815",
+  "summary": {
+    "final_avg_accuracy": 38.13,
+    "backward_transfer": -47.166666666666664,
+    "forward_transfer": 0.0
+  }
+}

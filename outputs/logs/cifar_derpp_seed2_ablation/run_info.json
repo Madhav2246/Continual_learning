@@ -1,0 +1,11 @@
+{
+  "dataset": "cifar",
+  "method": "derpp",
+  "seed": 2,
+  "source_log_dir": "outputs\\logs\\cifar_derpp_seed2_20260609_043042",
+  "summary": {
+    "final_avg_accuracy": 25.820000000000004,
+    "backward_transfer": -67.83333333333333,
+    "forward_transfer": 0.0
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "dataset": "cifar",
+  "method": "ours",
+  "seed": 2,
+  "source_log_dir": "outputs\\logs\\cifar_ours_seed2_20260606_165348",
+  "summary": {
+    "final_avg_accuracy": 36.7,
+    "backward_transfer": -48.92222222222222,
+    "forward_transfer": 0.0
+  },
+  "reused_existing_run": true
+}

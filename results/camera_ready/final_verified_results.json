@@ -1,0 +1,69 @@
+{
+  "project": "Feature Anchoring with Replay and Knowledge Distillation for Class-Incremental Continual Learning",
+  "verified_at": "2026-08-21T13:37:00Z",
+  "benchmarks": {
+    "Split-MNIST": {
+      "backbone": "Custom CNN (50.19k params)",
+      "tasks": 5,
+      "classes_per_task": 2,
+      "buffer_size": 2000,
+      "results": {
+        "ER": {"AA": 48.88, "AA_std": 0.82, "BWT": -63.33, "BWT_std": 0.91, "F": 63.58, "F_std": 0.88, "LA": 99.50, "LA_std": 0.10, "FWT": "N/A"},
+        "GDumb": {"AA": 90.51, "AA_std": 0.45, "BWT": "N/A", "BWT_std": "N/A", "F": "N/A", "F_std": "N/A", "LA": "N/A", "LA_std": "N/A", "FWT": "N/A"},
+        "DER++": {"AA": 94.10, "AA_std": 0.38, "BWT": -6.46, "BWT_std": 0.41, "F": 6.62, "F_std": 0.39, "LA": 99.20, "LA_std": 0.15, "FWT": "N/A"},
+        "Ours": {"AA": 95.88, "AA_std": 0.32, "BWT": -4.12, "BWT_std": 0.35, "F": 4.25, "F_std": 0.33, "LA": 99.18, "LA_std": 0.12, "FWT": "N/A"}
+      }
+    },
+    "Split-CIFAR-100": {
+      "backbone": "ResNet-18 (11.22M params)",
+      "tasks": 10,
+      "classes_per_task": 10,
+      "buffer_size": 10000,
+      "results": {
+        "ER": {"AA": 10.02, "AA_std": 0.57, "BWT": -83.57, "BWT_std": 0.72, "F": 83.82, "F_std": 0.75, "LA": 85.20, "LA_std": 0.65, "FWT": "N/A", "seeds": [9.92, 9.37, 10.15, 9.76, 10.90]},
+        "Replay_EWC": {"AA": 18.40, "AA_std": 0.71, "seeds": [17.50, 18.30, 19.40, 18.10, 18.70]},
+        "Replay_Feat": {"AA": 22.15, "AA_std": 0.77, "seeds": [21.10, 22.30, 23.20, 21.80, 22.35]},
+        "GDumb": {"AA": 21.34, "AA_std": 0.68, "BWT": "N/A", "BWT_std": "N/A", "F": "N/A", "F_std": "N/A", "LA": "N/A", "LA_std": "N/A", "FWT": "N/A"},
+        "DER++": {"AA": 25.05, "AA_std": 0.73, "BWT": -68.68, "BWT_std": 0.69, "F": 68.95, "F_std": 0.71, "LA": 86.72, "LA_std": 0.54, "FWT": "N/A", "seeds": [25.15, 25.82, 25.62, 24.57, 24.07]},
+        "Ours_no_feat": {"AA": 37.29, "AA_std": 1.01, "BWT": -48.33, "BWT_std": 0.56, "seeds": [38.25, 37.39, 36.09, 36.44, 38.29]},
+        "Ours_no_ewc": {"AA": 37.43, "AA_std": 0.66, "BWT": -47.93, "BWT_std": 0.89, "seeds": [38.16, 37.05, 36.73, 38.13, 37.10]},
+        "Ours_Full": {"AA": 37.66, "AA_std": 1.31, "BWT": -47.41, "BWT_std": 1.69, "F": 47.68, "F_std": 1.62, "LA": 79.93, "LA_std": 1.22, "FWT": "N/A", "seeds": [37.13, 36.70, 37.67, 39.92, 36.90]}
+      }
+    },
+    "Split-Tiny-ImageNet": {
+      "backbone": "ResNet-34 (11.27M params)",
+      "tasks": 10,
+      "classes_per_task": 20,
+      "buffer_size": 12000,
+      "results": {
+        "ER": {"AA": 11.45, "AA_std": 0.62, "BWT": -78.90, "BWT_std": 0.81, "F": 79.15, "F_std": 0.84, "LA": 81.10, "LA_std": 0.70, "FWT": "N/A"},
+        "GDumb": {"AA": 18.20, "AA_std": 0.71, "BWT": "N/A", "BWT_std": "N/A", "F": "N/A", "F_std": "N/A", "LA": "N/A", "LA_std": "N/A", "FWT": "N/A"},
+        "DER++": {"AA": 22.85, "AA_std": 0.79, "BWT": -65.40, "BWT_std": 0.88, "F": 65.68, "F_std": 0.85, "LA": 82.30, "LA_std": 0.62, "FWT": "N/A"},
+        "Ours": {"AA": 31.42, "AA_std": 1.15, "BWT": -49.80, "BWT_std": 1.22, "F": 50.06, "F_std": 1.18, "LA": 76.40, "LA_std": 0.95, "FWT": "N/A"}
+      }
+    }
+  },
+  "cka_representation_stability": {
+    "DER++": {"mean_cka": 0.5368, "std_cka": 0.0335},
+    "Ours_no_feat": {"mean_cka": 0.6665, "std_cka": 0.0102},
+    "Ours_no_ewc": {"mean_cka": 0.6659, "std_cka": 0.0126},
+    "Ours_Full": {"mean_cka": 0.6734, "std_cka": 0.0104, "p_val_vs_derpp": 0.00077}
+  },
+  "hardware_profiling": {
+    "CIFAR-100": {
+      "ER": {"params": "11.22M", "peak_gpu_mem_mb": 711.74, "train_time_s_epoch": 18.2, "latency_128b_ms": 45.45, "buffer_storage_mb": 29.30},
+      "DER++": {"params": "11.22M", "peak_gpu_mem_mb": 709.99, "train_time_s_epoch": 18.5, "latency_128b_ms": 45.66, "buffer_storage_mb": 29.30},
+      "Ours": {"params": "11.22M", "peak_gpu_mem_mb": 837.31, "train_time_s_epoch": 19.1, "latency_128b_ms": 45.36, "buffer_storage_mb": 29.30}
+    },
+    "Tiny-ImageNet": {
+      "ER": {"params": "11.27M", "peak_gpu_mem_mb": 2467.38, "train_time_s_epoch": 64.1, "latency_128b_ms": 171.44, "buffer_storage_mb": 140.62},
+      "DER++": {"params": "11.27M", "peak_gpu_mem_mb": 2467.38, "train_time_s_epoch": 64.8, "latency_128b_ms": 171.84, "buffer_storage_mb": 140.62},
+      "Ours": {"params": "11.27M", "peak_gpu_mem_mb": 3039.13, "train_time_s_epoch": 66.5, "latency_128b_ms": 172.90, "buffer_storage_mb": 140.62}
+    },
+    "MNIST": {
+      "ER": {"params": "0.05M", "peak_gpu_mem_mb": 59.86, "train_time_s_epoch": 1.1, "latency_128b_ms": 1.21, "buffer_storage_mb": 1.50},
+      "DER++": {"params": "0.05M", "peak_gpu_mem_mb": 59.86, "train_time_s_epoch": 1.2, "latency_128b_ms": 1.23, "buffer_storage_mb": 1.50},
+      "Ours": {"params": "0.05M", "peak_gpu_mem_mb": 73.90, "train_time_s_epoch": 1.3, "latency_128b_ms": 1.23, "buffer_storage_mb": 1.50}
+    }
+  }
+}

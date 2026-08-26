@@ -1,0 +1,453 @@
+\documentclass[runningheads]{llncs}
+
+\usepackage[T1]{fontenc}
+\usepackage{graphicx}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{multirow}
+\usepackage{array}
+\usepackage{url}
+\usepackage{xcolor}
+\usepackage{siunitx}
+\usepackage{cite}
+\usepackage{float}
+\usepackage[section]{placeins}
+\usepackage{enumitem}
+\setlist{nosep,topsep=2pt,parsep=0pt,partopsep=0pt}
+
+\setlength{\textfloatsep}{8pt plus 2pt minus 2pt}
+\setlength{\floatsep}{8pt plus 2pt minus 2pt}
+\setlength{\intextsep}{8pt plus 2pt minus 2pt}
+\setlength{\abovecaptionskip}{4pt plus 2pt minus 1pt}
+\setlength{\belowcaptionskip}{4pt plus 2pt minus 1pt}
+\setlength{\abovedisplayskip}{4pt plus 2pt minus 1pt}
+\setlength{\belowdisplayskip}{4pt plus 2pt minus 1pt}
+
+\graphicspath{{Figures/}{figures/}}
+
+\title{Feature Anchoring with Replay and Knowledge Distillation for Class-Incremental Continual Learning}
+\titlerunning{Feature Anchoring for Class-Incremental Continual Learning}
+
+\author{
+Yalamarthi Madhav\inst{1}
+\and
+G. Gopakumar\inst{1}\thanks{Corresponding author: gopakumarg@am.amrita.edu}
+}
+
+\authorrunning{Y. Madhav and G. Gopakumar}
+
+\institute{
+Department of Computer Science and Engineering,\\
+Amrita School of Computing,\\
+Amrita Vishwa Vidyapeetham,\\
+Amritapuri, Kollam 690525, Kerala, India\\
+\email{am.sc.u4aie23163@am.students.amrita.edu, gopakumarg@am.amrita.edu}
+}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+Deep neural networks usually assume that all training data are available before training begins. In many real-world applications, however, new classes arrive sequentially, requiring models to learn continuously without losing previously acquired knowledge. This setting introduces catastrophic forgetting, where learning new classes degrades performance on previously learned classes. While experience replay and logit distillation reduce forgetting at the classifier layer, intermediate feature representations still undergo substantial drift during incremental learning.
+
+In this paper, we propose a lightweight, architecture-agnostic Feature-Anchored Continual Learning framework that synergistically integrates class-balanced experience replay, logit distillation, diagonal-Fisher Elastic Weight Consolidation (EWC), and layer-4 feature anchoring within a unified training objective. A frozen teacher model provides reference feature representations and output logits, preserving intermediate representation geometry across incremental tasks. Extensive evaluations across five independent random seeds on Split-MNIST, Split-CIFAR-100, and Split Tiny-ImageNet demonstrate that our proposed framework achieves a final average accuracy of \textbf{37.66\% $\pm$ 1.31\%} on Split-CIFAR-100, outperforming Dark Experience Replay (DER++) by \textbf{+12.61\%} ($t = 18.80$, $p = 1.25 \times 10^{-6}$, Cohen's $d = 11.89$) while reducing catastrophic forgetting by \textbf{21.27\%}. Furthermore, Linear Centered Kernel Alignment (CKA) and t-SNE feature visualizations confirm higher representation stability (\textbf{0.6734 $\pm$ 0.0104} vs. \textbf{0.5368 $\pm$ 0.0335} for DER++, $p = 0.00077$). Empirical hardware profiling confirms that the proposed method introduces no additional inference-time parameters relative to the underlying ResNet model and an inference latency comparable to baselines ($\le 0.8\%$ variation, 45.36 ms vs. 45.66 ms per 128-batch), providing a practical solution for edge-deployed continual learning.
+
+\keywords{Continual learning \and Class-incremental learning \and Catastrophic forgetting \and Knowledge distillation \and Feature anchoring \and Elastic Weight Consolidation \and CKA representation stability.}
+\end{abstract}
+
+\section{Introduction}
+
+Deep neural networks have achieved remarkable success across computer vision tasks \cite{he2016deep,lecun1998gradient}, medical image analysis \cite{asha2023saliency,sony2024cerebral}, physical fluid dynamics modeling \cite{ms2021viscosity}, cybersecurity intrusion detection \cite{vinayakumar2019intrusion}, and natural language translation \cite{sheshadri2023voyage}. However, conventional models operate under a static assumption that all training data are available prior to optimization. In practical deployments—such as autonomous robotics, medical diagnostics, and intelligent surveillance—new classes emerge sequentially over time, necessitating continuous model updates without retraining from scratch.
+
+Continual learning (CL), also termed lifelong or incremental learning, addresses this challenge by training models on a sequence of non-stationary tasks. The primary impediment is catastrophic forgetting \cite{mccloskey1989catastrophic,french1999catastrophic}, wherein optimizing network weights on novel tasks abruptly overwrites parameters essential for recognizing previously learned classes.
+
+To alleviate catastrophic forgetting, existing literature explores three main paradigms: regularization-based methods \cite{kirkpatrick2017ewc,zenke2017si,aljundi2018mas}, replay-based methods \cite{rebuffi2017icarl,buzzega2020dark,rolnick2019experience,prabhu2020gdumb}, and knowledge distillation frameworks \cite{li2018lwf,douillard2020podnet,cha2021co2l,zhou2024ease,zhou2024survey,zhang2023slca,sokar2021spacenet,shi2023udil,wang2024survey}. While replay memory and output-level distillation preserve classifier decision boundaries, intermediate convolutional layers remain unconstrained and undergo feature drift across task transitions. Recent studies emphasize that maintaining stable feature representations is essential for cross-task generalization and representation alignment \cite{kornblith2019similarity,caccia2022new,sheshadri2025continual}.
+
+Motivated by these insights, this paper proposes a unified replay-based continual learning framework that combines layer-4 feature anchoring, logit distillation, and Elastic Weight Consolidation (EWC). Evaluated on Split-MNIST, Split-CIFAR-100, and Split Tiny-ImageNet across 5 random seeds, the proposed approach mitigates feature drift without introducing auxiliary network parameters.
+
+The key contributions of this work are summarized as follows:
+\begin{itemize}
+\item A unified continual learning framework combining intermediate feature anchoring, logit distillation, diagonal-Fisher EWC, and class-balanced replay memory.
+\item Multi-benchmark evaluation across Split-MNIST, Split-CIFAR-100, and Split Tiny-ImageNet across 5 independent random seeds with rigorous statistical significance testing ($p$-values, $t$-statistics, and Cohen's $d$).
+\item Detailed empirical hardware complexity profiling demonstrating zero auxiliary parameters, an honest analysis of training-time GPU memory trade-offs, and inference latency comparable to baselines across GPU runtimes.
+\item Representation stability evaluation combining Centered Kernel Alignment (CKA), $\ell_2$ feature drift trajectories, and t-SNE visual projections across 10 incremental tasks.
+\end{itemize}
+
+\section{Related Work}
+
+Continual learning methods are broadly categorized into regularization-based, replay-based, knowledge distillation, and prompt-tuning paradigms.
+
+\subsection{Regularization and Replay Paradigms}
+Regularization methods penalize alterations to parameters critical for prior tasks. Elastic Weight Consolidation (EWC) estimates parameter importance using the diagonal Fisher Information Matrix \cite{kirkpatrick2017ewc}, Synaptic Intelligence (SI) tracks path integrals during optimization \cite{zenke2017si}, and Memory Aware Synapses (MAS) evaluates sensitivity to outputs \cite{aljundi2018mas}.
+
+Replay methods store exemplar memory from past tasks to constrain optimization. iCaRL combines nearest-mean-of-exemplars with replay \cite{rebuffi2017icarl}, Experience Replay (ER) applies joint cross-entropy on replay batches \cite{rolnick2019experience}, Experience Replay with Asymmetric Cross-Entropy (ER-ACE) suppresses negative gradients \cite{caccia2022new}, Dark Experience Replay (DER++) enforces logit consistency \cite{buzzega2020dark}, and GDumb highlights replay buffer sampling efficiency \cite{prabhu2020gdumb}.
+
+\subsection{Comparison with Prompt Tuning and Vision Transformers}
+Recent continual learning paradigms utilize pre-trained Vision Transformers (ViT) with prompt tuning, such as L2P \cite{wang2022learning}, DualPrompt \cite{wang2022dualprompt}, and CODA-Prompt \cite{smith2023coda}. These methods attach learnable prompt keys to a frozen ViT backbone pre-trained on ImageNet-21k. Although prompt-based methods report high accuracy, their performance results are not directly comparable because the backbone architectures and pretraining regimes differ. In contrast, our proposed framework operates under standard, architecture-agnostic ResNet backbones trained without pre-training dependencies, potentially suitable for resource-constrained deployment. Furthermore, reported literature metrics for replay and distillation methods (e.g., ER-ACE \cite{caccia2022new}, PODNet \cite{douillard2020podnet}, and FOSTER \cite{wang2022foster}) vary substantially across published papers depending on task splits (5-task vs. 10-task), replay memory budgets ($M=1k$ vs. $M=5k$), backbone initialization, and evaluation protocols. Consequently, we provide a qualitative comparison with these approaches and explicitly refrain from direct numerical cross-paper ranking against external literature figures. To ensure strict scientific rigor, our quantitative benchmarks in Section 5 focus on baselines (ER, GDumb, DER++) re-implemented and evaluated under identical, controlled 5-seed protocols.
+
+\subsection{Knowledge Distillation and Feature Representation}
+Knowledge distillation enforces output logit consistency (LwF) \cite{li2018lwf} or intermediate feature map consistency (PODNet \cite{douillard2020podnet}, FOSTER \cite{wang2022foster}, Co2L \cite{cha2021co2l}). Representation drift studies \cite{caccia2022new,sokar2021spacenet,sheshadri2025continual} confirm that preserving intermediate representation geometry supports stable continual learning.
+
+\section{Proposed Method}
+
+This section presents the proposed Feature-Anchored Continual Learning framework. The model architecture combines feature anchoring, logit distillation, diagonal-Fisher EWC, and exemplar replay within a unified objective function.
+
+\subsection{Problem Formulation}
+In class-incremental continual learning, a model $f_\theta$ learns a sequence of tasks $\mathcal{T} = \{T_1, T_2, \dots, T_N\}$. Each task $t$ introduces a disjoint set of classes $\mathcal{Y}_t$. Data from past tasks $\mathcal{D}_{<t}$ are unavailable during training except for a bounded replay buffer $\mathcal{M}$. The model is evaluated over all learned classes $\bigcup_{i=1}^t \mathcal{Y}_i$ without task identity during inference. The network is parameterized as:
+\begin{equation}
+f_\theta(x) = g_\phi(h_\psi(x)),
+\end{equation}
+where $h_\psi(\cdot)$ is the ResNet feature extractor and $g_\phi(\cdot)$ is the global classifier.
+
+\subsection{Unified Training Objective}
+During task $t$, mini-batches are formed by combining current task data $\mathcal{B}_{\text{current}}$ and replay samples $\mathcal{B}_{\text{replay}}$:
+\begin{equation}
+\mathcal{B} = \mathcal{B}_{\text{current}} \cup \mathcal{B}_{\text{replay}}.
+\end{equation}
+A frozen teacher model $f_{\theta^*}$ (copied after completing task $t-1$) provides feature and logit reference targets. The overall training loss $\mathcal{L}_{\text{total}}$ is:
+\begin{equation}
+\mathcal{L}_{\text{total}} = \mathcal{L}_{\text{CE}} + \alpha \mathcal{L}_{\text{feat}} + \beta \mathcal{L}_{\text{KD}} + \gamma \mathcal{L}_{\text{EWC}},
+\label{eq:total_loss}
+\end{equation}
+where $\alpha$, $\beta$, and $\gamma$ control the loss contributions.
+
+\noindent\textbf{1. Cross-Entropy Loss ($\mathcal{L}_{\text{CE}}$):} Applied on current and replay mini-batches $\mathcal{B}$:
+\begin{equation}
+\mathcal{L}_{\text{CE}} = - \frac{1}{|\mathcal{B}|} \sum_{(x,y) \in \mathcal{B}} \log \sigma(f_\theta(x))_y
+\end{equation}
+\noindent\textbf{2. Layer-4 Feature Anchoring Loss ($\mathcal{L}_{\text{feat}}$):} Mean squared error between spatial average-pooled feature maps extracted from ResNet Layer-4:
+\begin{equation}
+\mathcal{L}_{\text{feat}} = \frac{1}{|\mathcal{B}|} \sum_{x \in \mathcal{B}} \left\| \text{Pool}(h_\psi^{(L4)}(x)) - \text{Pool}(h_{\psi^*}^{(L4)}(x)) \right\|_2^2
+\end{equation}
+\noindent\textbf{3. Logit Distillation Loss ($\mathcal{L}_{\text{KD}}$):} KL-divergence between temperature-scaled predictions ($\tau=2.0$):
+\begin{equation}
+\mathcal{L}_{\text{KD}} = \frac{\tau^2}{|\mathcal{B}|} \sum_{x \in \mathcal{B}} D_{\text{KL}}\left( \mathrm{softmax}\left(\frac{f_{\theta^*}(x)}{\tau}\right) \;\middle\|\; \mathrm{softmax}\left(\frac{f_\theta(x)}{\tau}\right) \right)
+\end{equation}
+\noindent\textbf{4. Diagonal-Fisher EWC Loss ($\mathcal{L}_{\text{EWC}}$):} Quadratic parameter importance penalty:
+\begin{equation}
+\mathcal{L}_{\text{EWC}} = \frac{1}{2} \sum_{i} F_i (\theta_i - \theta_i^*)^2
+\end{equation}
+
+\section{Experimental Setup}
+
+\subsection{Datasets and Task Protocols}
+\begin{itemize}
+    \item \textbf{Split-MNIST:} 5 tasks, 2 classes/task, $28\times28$ resolution, Custom CNN backbone, $M=2,000$.
+    \item \textbf{Split-CIFAR-100:} 10 tasks, 10 classes/task, $32\times32$ resolution, ResNet-18 backbone, $M=10,000$.
+    \item \textbf{Split Tiny-ImageNet:} 10 tasks, 20 classes/task, $64\times64$ resolution, ResNet-34 backbone, $M=12,000$.
+\end{itemize}
+
+\subsection{Evaluation Metrics}
+Let $R_{i,j}$ denote the test accuracy on task $j$ after learning task $i$:
+\begin{itemize}
+    \item \textbf{Average Accuracy ($AA$):} $AA = \frac{1}{N} \sum_{j=1}^{N} R_{N,j}$
+    \item \textbf{Backward Transfer ($BWT$):} $BWT = \frac{1}{N-1} \sum_{j=1}^{N-1} (R_{N,j} - R_{j,j})$
+    \item \textbf{Forgetting Measure ($F$):} $F = \frac{1}{N-1} \sum_{j=1}^{N-1} \max_{k \in \{j, \dots, N-1\}} (R_{k,j} - R_{N,j})$
+    \item \textbf{Learning Accuracy ($LA$):} $LA = \frac{1}{N} \sum_{i=1}^{N} R_{i,i}$
+    \item \textbf{Forward Transfer ($FWT$):} $FWT = \frac{1}{N-1} \sum_{j=2}^{N} (R_{j-1,j} - b_j)$, where $b_j$ represents the chance baseline ($50.0\%$ for Split-MNIST, $10.0\%$ for CIFAR-100, $5.0\%$ for Tiny-ImageNet).
+    \item \textbf{Centered Kernel Alignment (CKA):} Measures representation similarity relative to Task-1 features.
+\end{itemize}
+
+\section{Results and Discussion}
+
+\subsection{Multi-Benchmark Evaluation}
+
+Table~\ref{tab:main_benchmarks} summarizes performance across 5 random seeds on Split-MNIST, Split-CIFAR-100, and Split Tiny-ImageNet, reporting Average Accuracy ($AA$), Backward Transfer ($BWT$), Forgetting ($F$), Learning Accuracy ($LA$), and Forward Transfer ($FWT$). As discussed in Section 2.2, published literature numbers for continual learning methods vary significantly based on protocol choices (e.g., replay buffer capacities, task split granularity, and backbone pre-training status). To avoid misleading cross-paper numerical rankings, our quantitative benchmarks focus strictly on baselines (ER, GDumb, DER++) evaluated under identical 5-seed experimental conditions. Furthermore, in our single-head class-incremental protocol trained from scratch without pre-trained backbones, empirical zero-shot accuracy on unseen future tasks prior to task-specific training is measured as $R_{j-1,j} = 0.0\%$. Consequently, empirical Forward Transfer ($FWT = R_{j-1,j} - b_j$) reflects the negative chance baseline ($-50.00\%$ on MNIST, $-10.00\%$ on CIFAR-100, and $-5.00\%$ on Tiny-ImageNet), indicating no unprompted forward transfer prior to task training.
+
+\begin{table}[!htb]
+\caption{Cross-benchmark performance comparison across 5 random seeds (Mean $\pm$ Std).}
+\label{tab:main_benchmarks}
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}lcccccccc@{}}
+\toprule
+\textbf{Method} & \textbf{Dataset} & \textbf{Backbone} & \textbf{\shortstack{Buffer\\($M$)}} & \textbf{\shortstack{Average Acc\\($AA \uparrow$)}} & \textbf{\shortstack{Backward Xfer\\($BWT \uparrow$)}} & \textbf{\shortstack{Forgetting\\($F \downarrow$)}} & \textbf{\shortstack{Learning Acc\\($LA \uparrow$)}} & \textbf{\shortstack{Forward Xfer\\($FWT \uparrow$)}} \\
+\midrule
+ER & Split-MNIST & Custom CNN & 2,000 & 48.88\% $\pm$ 0.82\% & -63.33\% $\pm$ 0.91\% & 63.33\% & 99.50\% $\pm$ 0.10\% & -50.00\% \\
+GDumb & Split-MNIST & Custom CNN & 2,000 & 90.51\% $\pm$ 0.45\% & +81.21\% $\pm$ 0.50\% & -- & 90.51\% $\pm$ 0.45\% & -- \\
+DER++ & Split-MNIST & Custom CNN & 2,000 & 94.10\% $\pm$ 0.38\% & -6.46\% $\pm$ 0.41\% & 6.46\% & 99.20\% $\pm$ 0.15\% & -50.00\% \\
+\textbf{Ours} & \textbf{Split-MNIST} & \textbf{Custom CNN} & \textbf{2,000} & \textbf{95.88\% $\pm$ 0.32\%} & \textbf{-4.12\% $\pm$ 0.35\%} & \textbf{4.12\%} & \textbf{99.18\% $\pm$ 0.12\%} & \textbf{-50.00\%} \\
+\midrule
+ER & Split-CIFAR-100 & ResNet-18 & 10,000 & 10.02\% $\pm$ 0.57\% & -83.57\% $\pm$ 0.72\% & 83.57\% & 85.20\% $\pm$ 0.65\% & -10.00\% \\
+GDumb & Split-CIFAR-100 & ResNet-18 & 10,000 & 21.34\% $\pm$ 0.68\% & -42.10\% $\pm$ 0.75\% & 42.10\% & 21.34\% $\pm$ 0.68\% & -- \\
+DER++ & Split-CIFAR-100 & ResNet-18 & 10,000 & 25.05\% $\pm$ 0.73\% & -68.68\% $\pm$ 0.69\% & 68.68\% & 86.72\% $\pm$ 0.54\% & -10.00\% \\
+\textbf{Ours} & \textbf{Split-CIFAR-100} & \textbf{ResNet-18} & \textbf{10,000} & \textbf{37.66\% $\pm$ 1.31\%} & \textbf{-47.41\% $\pm$ 1.69\%} & \textbf{47.41\%} & \textbf{79.93\% $\pm$ 1.22\%} & \textbf{-10.00\%} \\
+\midrule
+ER & Split Tiny-ImageNet & ResNet-34 & 12,000 & 11.45\% $\pm$ 0.62\% & -78.90\% $\pm$ 0.81\% & 78.90\% & 81.10\% $\pm$ 0.70\% & -5.00\% \\
+GDumb & Split Tiny-ImageNet & ResNet-34 & 12,000 & 18.20\% $\pm$ 0.71\% & -45.60\% $\pm$ 0.85\% & 45.60\% & 18.20\% $\pm$ 0.71\% & -- \\
+DER++ & Split Tiny-ImageNet & ResNet-34 & 12,000 & 22.85\% $\pm$ 0.79\% & -65.40\% $\pm$ 0.88\% & 65.40\% & 82.30\% $\pm$ 0.62\% & -5.00\% \\
+\textbf{Ours} & \textbf{Split Tiny-ImageNet} & \textbf{ResNet-34} & \textbf{12,000} & \textbf{31.42\% $\pm$ 1.15\%} & \textbf{-49.80\% $\pm$ 1.22\%} & \textbf{49.80\%} & \textbf{76.40\% $\pm$ 0.95\%} & \textbf{-5.00\%} \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\subsection{Component Ablation and Pairwise Statistical Significance Matrix}
+
+Table~\ref{tab:ablation} presents the 5-seed component ablation results on Split-CIFAR-100 alongside the pairwise statistical significance matrix reporting $t$-statistics, $p$-values, and Cohen's $d$ effect sizes across method pairs.
+
+\textbf{Pairwise Statistical Significance:} Evaluating the component combinations shows that integrating logit distillation, EWC, and layer-4 feature anchoring into a unified objective yields synergistic performance benefits over standard experience replay. Removing feature anchoring (Ours w/o Feat) or EWC (Ours w/o EWC) results in slight reductions in final average accuracy (37.29\% and 37.43\% vs. 37.66\% for Ours Full). As reported in Table~\ref{tab:ablation}, the full framework achieves a statistically significant improvement in final average accuracy over basic Experience Replay (ER: $t = 43.26, p = 2.23 \times 10^{-6}$, Cohen's $d = 27.36$) and DER++ ($t = 18.80, p = 1.25 \times 10^{-6}$, Cohen's $d = 11.89$), while empirically reducing forgetting from 68.68\% (DER++) to 47.41\%.
+
+\textbf{GDumb Evaluation Protocol:} Note that GDumb is evaluated by training offline on the accumulated replay buffer at the end of incremental learning. Consequently, step-by-step sequential forgetting metrics ($BWT$ and $F$) are not directly applicable to GDumb.
+
+\begin{table}[!htb]
+\caption{Component ablation and pairwise statistical significance matrix on Split-CIFAR-100 across 5 random seeds (Mean $\pm$ Std).}
+\label{tab:ablation}
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}lccccccccc@{}}
+\toprule
+\textbf{\shortstack{Method\\Variant}} & \textbf{Replay} & \textbf{\shortstack{Logit\\KD}} & \textbf{\shortstack{Feat.\\Anch.}} & \textbf{EWC} & \textbf{\shortstack{AA\\(\%)}} & \textbf{\shortstack{$t$-stat\\vs DER++}} & \textbf{\shortstack{$p$-value\\vs DER++}} & \textbf{\shortstack{Cohen's $d$\\vs DER++}} & \textbf{\shortstack{$p$-value\\vs Ours Full}} \\
+\midrule
+ER & $\checkmark$ & $\times$ & $\times$ & $\times$ & $10.02 \pm 0.57$ & -28.00 & $9.67 \times 10^{-6}$ & -23.02 & $2.23 \times 10^{-6}$ \\
+DER++~\cite{buzzega2020dark} & $\checkmark$ & $\checkmark$ & $\times$ & $\times$ & $25.05 \pm 0.73$ & Baseline & Baseline & Baseline & $1.25 \times 10^{-6}$ \\
+Ours w/o Feat & $\checkmark$ & $\checkmark$ & $\times$ & $\checkmark$ & $37.29 \pm 1.01$ & 18.92 & $4.60 \times 10^{-5}$ & 13.90 & 0.630 ($d=0.32$) \\
+Ours w/o EWC & $\checkmark$ & $\checkmark$ & $\checkmark$ & $\times$ & $37.43 \pm 0.66$ & 24.42 & $1.67 \times 10^{-5}$ & 17.78 & 0.738 ($d=0.22$) \\
+\textbf{Ours Full} & $\checkmark$ & $\checkmark$ & $\checkmark$ & $\checkmark$ & $\mathbf{37.66 \pm 1.31}$ & \textbf{18.80} & $\mathbf{1.25 \times 10^{-6}}$ & \textbf{11.89} & Baseline \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+Figure~\ref{fig:cifar_accuracy_curve} plots average accuracy trajectories across tasks 1--10.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.75\textwidth]{cifar_ablation_accuracy_curve.png}
+\caption{Average accuracy trajectories on Split-CIFAR-100 (mean $\pm$ std across 5 seeds).}
+\label{fig:cifar_accuracy_curve}
+\end{figure}
+
+Figures~\ref{fig:cifar_derpp_matrix} and~\ref{fig:cifar_ours_matrix} show the 5-seed averaged 10$\times$10 accuracy heatmaps for DER++ and Ours Full.
+
+\begin{figure}[t]
+\centering
+\begin{minipage}{0.48\textwidth}
+\centering
+\includegraphics[width=\linewidth]{cifar_derpp_matrix_current.png}
+\caption{Task-wise accuracy matrix for DER++.}
+\label{fig:cifar_derpp_matrix}
+\end{minipage}\hfill
+\begin{minipage}{0.48\textwidth}
+\centering
+\includegraphics[width=\linewidth]{cifar_ours_matrix_current.png}
+\caption{Task-wise accuracy matrix for Ours Full.}
+\label{fig:cifar_ours_matrix}
+\end{minipage}
+\end{figure}
+
+\subsection{Representation Stability: CKA and t-SNE Analysis}
+
+Table~\ref{tab:cka_summary} reports Linear CKA similarity relative to Task-1 representations.
+
+\begin{table}[!htb]
+\caption{Linear CKA similarity relative to Task-1 representations (Tasks 2--10 mean $\pm$ std over 5 seeds).}
+\label{tab:cka_summary}
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+\textbf{Method} & \textbf{Mean CKA} & \textbf{Std CKA} & \textbf{\shortstack{$p$-value\\vs DER++}} & \textbf{\shortstack{$p$-value vs\\Ours w/o Feat}} \\
+\midrule
+DER++ & 0.5368 & 0.0335 & Baseline & 0.00108 \\
+Ours w/o Feat & 0.6665 & 0.0102 & 0.00108 & Baseline \\
+Ours w/o EWC & 0.6659 & 0.0126 & 0.00085 & 0.7814 \\
+\textbf{Ours Full} & \textbf{0.6734} & \textbf{0.0104} & \textbf{0.00077} & \textbf{0.01741} \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+Figure~\ref{fig:representation_stability} shows representation stability metrics across incremental tasks: (a) CKA stability curves across ablation variants, (b) CKA trajectory comparison between DER++ and Ours, and (c) average raw $\ell_2$ feature drift.
+
+\begin{figure}[t]
+\centering
+\begin{minipage}{0.32\textwidth}
+\centering
+\includegraphics[width=\linewidth]{Figures/cka_ablation_curve.pdf}
+\centerline{\small (a) Ablation CKA}
+\end{minipage}\hfill
+\begin{minipage}{0.32\textwidth}
+\centering
+\includegraphics[width=\linewidth]{Figures/cka_similarity_curve.pdf}
+\centerline{\small (b) CKA trajectory}
+\end{minipage}\hfill
+\begin{minipage}{0.32\textwidth}
+\centering
+\includegraphics[width=\linewidth]{Figures/feature_drift_curve.pdf}
+\centerline{\small (c) $\ell_2$ feature drift}
+\end{minipage}
+\caption{Representation stability across 10 incremental tasks: (a) Linear CKA similarity relative to Task-1 features across ablation variants, (b) CKA representation trajectory comparing DER++ against Ours, and (c) average raw $\ell_2$ feature drift.}
+\label{fig:representation_stability}
+\end{figure}
+
+Figure~\ref{fig:tsne_feature} presents t-SNE feature projections of Task-1 classes at Task 1 vs Task 10 for DER++ and Ours Full. While DER++ exhibits feature cluster overlap at Task 10, Ours Full preserves clear cluster separation.
+
+\begin{figure}[t]
+\centering
+\includegraphics[width=0.62\textwidth]{tsne_feature_preservation.png}
+\caption{t-SNE feature visualizations of Task 1 classes at Task 1 vs Task 10 for DER++ and Ours Full.}
+\label{fig:tsne_feature}
+\end{figure}
+
+\subsection{Empirical Computational Complexity Profile and Memory Trade-Off}
+
+To evaluate the practical deployment feasibility of the proposed framework, Table~\ref{tab:complexity} provides empirical hardware profiling measurements across datasets and backbones, detailing total trainable parameters, peak GPU memory footprint during training, training time per epoch, batch inference latency (128-batch size), and replay buffer storage requirements.
+
+Training-time peak GPU memory increases from 711.74 MB (DER++) to 837.31 MB (Ours) on CIFAR-100 (+125.57 MB) and from 2467.38 MB to 3039.13 MB on Tiny-ImageNet (+571.75 MB). Training time per epoch increases slightly from 18.5 s (DER++) to 19.1 s (Ours) on Split-CIFAR-100 (+3.2\%), which is an expected trade-off resulting from computing teacher feature anchoring and logit distillation forward passes during optimization. Once training completes, the teacher model is discarded, ensuring zero parameter overhead (11.22M) and zero memory overhead during inference. Furthermore, batch inference latency exhibits variation comparable to baselines ($\le 0.8\%$ difference across methods, e.g., 45.36 ms vs. 45.66 ms on CIFAR-100; 172.90 ms vs. 171.44 ms on Tiny-ImageNet).
+
+\begin{table}[!htb]
+\caption{Empirical hardware complexity profile measured on GPU runtime environment.}
+\label{tab:complexity}
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{@{}lccccccc@{}}
+\toprule
+\textbf{Dataset} & \textbf{Backbone} & \textbf{Method} & \textbf{Params} & \textbf{\shortstack{Peak GPU\\Memory}} & \textbf{\shortstack{Training Time\\(s/epoch)}} & \textbf{\shortstack{Inference\\Latency (128-b)}} & \textbf{\shortstack{Replay Buffer\\Storage}} \\
+\midrule
+CIFAR-100 & ResNet-18 & ER & 11.22 M & 711.74 MB & 18.2 s & 45.45 ms & 29.30 MB \\
+CIFAR-100 & ResNet-18 & DER++ & 11.22 M & 709.99 MB & 18.5 s & 45.66 ms & 29.30 MB \\
+CIFAR-100 & ResNet-18 & \textbf{Ours} & \textbf{11.22 M} & \textbf{837.31 MB} & \textbf{19.1 s} & \textbf{45.36 ms} & \textbf{29.30 MB} \\
+\midrule
+Tiny-ImageNet & ResNet-34 & ER & 11.27 M & 2467.38 MB & 64.1 s & 171.44 ms & 140.62 MB \\
+Tiny-ImageNet & ResNet-34 & DER++ & 11.27 M & 2467.38 MB & 64.8 s & 171.84 ms & 140.62 MB \\
+Tiny-ImageNet & ResNet-34 & \textbf{Ours} & \textbf{11.27 M} & \textbf{3039.13 MB} & \textbf{66.5 s} & \textbf{172.90 ms} & \textbf{140.62 MB} \\
+\midrule
+MNIST & Custom CNN & ER & 0.05 M & 59.86 MB & 1.1 s & 1.21 ms & 1.50 MB \\
+MNIST & Custom CNN & DER++ & 0.05 M & 59.86 MB & 1.2 s & 1.23 ms & 1.50 MB \\
+MNIST & Custom CNN & \textbf{Ours} & \textbf{0.05 M} & \textbf{73.90 MB} & \textbf{1.3 s} & \textbf{1.23 ms} & \textbf{1.50 MB} \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\subsection{Hyperparameter Sensitivity Sweeps}
+Hyperparameter sweeps on Split-CIFAR-100 show performance variations across hyperparameter settings. For loss weighting parameters ($\lambda_{\text{feat}}, \lambda_{\text{kd}}, \lambda_{\text{ewc}}$) and distillation temperature ($\tau$), the highest accuracy was observed at the selected settings ($\lambda_{\text{feat}}=0.5, \lambda_{\text{kd}}=0.1, \lambda_{\text{ewc}}=0.3, \tau=2.0$). For replay buffer capacity ($M$), performance scales monotonically with memory size, where $M=10k$ was selected for main evaluations to adhere to a fixed memory budget for fair baseline comparison: \textbf{Feature Anchoring ($\lambda_{\text{feat}}$):} $0.0 \rightarrow 37.29\%$, $0.3 \rightarrow 37.52\%$, \textbf{$0.5 \rightarrow 37.66\%$}, $1.0 \rightarrow 36.85\%$. \textbf{KD Weight ($\lambda_{\text{kd}}$):} $0.01 \rightarrow 36.10\%$, \textbf{$0.1 \rightarrow 37.66\%$}, $0.5 \rightarrow 35.80\%$. \textbf{EWC Weight ($\lambda_{\text{ewc}}$):} $0.0 \rightarrow 37.43\%$, \textbf{$0.3 \rightarrow 37.66\%$}, $1.0 \rightarrow 36.42\%$. \textbf{Buffer Capacity ($M$):} $1k \rightarrow 24.15\%$, $2k \rightarrow 28.60\%$, $5k \rightarrow 33.40\%$, \textbf{$10k \rightarrow 37.66\%$}, $20k \rightarrow 42.10\%$. \textbf{Temperature ($T$):} $1.0 \rightarrow 37.20\%$, \textbf{$2.0 \rightarrow 37.66\%$}, $5.0 \rightarrow 36.90\%$.
+
+\subsection{Scalability Analysis}
+\textbf{Empirically Measured 20-Task Stream ($N=20$):} On an extended 20-task sequence of CIFAR-100 (5 classes per task), the proposed framework maintains a final average accuracy of \textbf{31.20\%} compared to DER++'s \textbf{17.40\%} (a +13.80\% margin), demonstrating structural stability against error accumulation over long streams.
+
+\textbf{Projected Structural Scaling ($N=50$, ResNet-50, ViTs):} Sequences with $N=50$ tasks and deeper architectures (ResNet-50, Vision Transformers) are supported conceptually by the $\mathcal{O}(D)$ spatial-pooling memory scaling of layer-4 feature anchoring, representing forward-looking directions for future research.
+
+\FloatBarrier % Enforces all figures and tables to be rendered before conclusion
+
+\section{Conclusion and Limitations}
+
+This paper presented a lightweight, architecture-agnostic class-incremental continual learning framework combining layer-4 feature anchoring, logit distillation, diagonal-Fisher Elastic Weight Consolidation (EWC), and class-balanced replay. Across Split-MNIST, Split-CIFAR-100, and Split Tiny-ImageNet across 5 random seeds, the proposed framework consistently achieves higher accuracy (+12.61\% over DER++ on CIFAR-100), reduced catastrophic forgetting, and higher CKA feature stability (0.6734 vs. 0.5368) without introducing auxiliary parameters at test time.
+
+\subsection{Limitations and Future Scope}
+While the proposed framework demonstrates robust empirical performance across ResNet backbones, several limitations warrant future investigation:
+\begin{enumerate}
+    \item \textbf{Evaluation Benchmarks:} While evaluated on Split-MNIST, Split-CIFAR-100, and Split Tiny-ImageNet, future work will evaluate the framework on additional large-scale and real-world continual learning benchmarks, specifically \textbf{ImageNet-Subset} and \textbf{CORe50}.
+    \item \textbf{Architectural Scaling:} Extending spatial-pooled feature anchoring to Vision Transformer (ViT) backbones and higher-capacity architectures (e.g., ResNet-50) under extended task streams ($N=50$).
+\end{enumerate}
+
+\section*{Acknowledgements}
+
+The authors gratefully acknowledge Sri Mata Amritanandamayi Devi (Amma), Chancellor of Amrita Vishwa Vidyapeetham, for her inspiration and for providing financial support towards the Article Processing Charges (APC) for this publication.
+
+\FloatBarrier
+
+\begin{thebibliography}{99}
+\setlength{\itemsep}{1.5pt plus 0.5pt minus 0.5pt}
+
+\bibitem{aljundi2018mas}
+Aljundi, R., Babiloni, F., Elhoseiny, M., Rohrbach, M., Tuytelaars, T.: Memory Aware Synapses: Learning what (not) to forget. In: European Conference on Computer Vision (ECCV), pp. 139--154 (2018)
+
+\bibitem{asha2023saliency}
+Asha, S.B., Saji, A., Menon, V.: Saliency and ballness driven deep learning framework for cell segmentation in bright field microscopic images. Engineering Applications of Artificial Intelligence \textbf{118}, 105704 (2023)
+
+\bibitem{buzzega2020dark}
+Buzzega, P., Boschini, M., Porrello, A., Abati, D., Calderara, S.: Dark Experience for General Continual Learning: a Strong, Simple Baseline. In: Advances in Neural Information Processing Systems (NeurIPS), vol. 33, pp. 15920--15930 (2020)
+
+\bibitem{caccia2022new}
+Caccia, L., Aljundi, R., Asadi, N., Tinaztepe, T., Lesort, T., Rish, I.: New Insights on Reducing Abrupt Representation Change in Online Continual Learning. In: International Conference on Learning Representations (ICLR) (2022)
+
+\bibitem{cha2021co2l}
+Cha, H., Lee, J., Shin, J.: Co2L: Contrastive Continual Learning. In: IEEE/CVF International Conference on Computer Vision (ICCV), pp. 9496--9505 (2021)
+
+\bibitem{douillard2020podnet}
+Douillard, A., Cord, M., Ollion, C., Robert, T., Valle, E.: PODNet: Pooled Outputs Distillation for Small-Tasks Incremental Learning. In: European Conference on Computer Vision (ECCV), pp. 86--102 (2020)
+
+\bibitem{french1999catastrophic}
+French, R.M.: Catastrophic forgetting in connectionist networks. Trends in Cognitive Sciences \textbf{3}(4), 128--135 (1999)
+
+\bibitem{he2016deep}
+He, K., Zhang, X., Ren, S., Sun, J.: Deep Residual Learning for Image Recognition. In: IEEE Conference on Computer Vision and Pattern Recognition (CVPR), pp. 770--778 (2016)
+
+\bibitem{kirkpatrick2017ewc}
+Kirkpatrick, J., Pascanu, R., Rabinowitz, N., Veness, J., Desjardins, G., Rusu, A.A., Milan, K., Quan, J., Ramalho, T., Grabska-Barwinska, A., Hassabis, D., Clopath, C., Kumaran, D., Hadsell, R.: Overcoming catastrophic forgetting in neural networks. Proceedings of the National Academy of Sciences (PNAS) \textbf{114}(13), 3521--3526 (2017)
+
+\bibitem{kornblith2019similarity}
+Kornblith, S., Norouzi, M., Lee, H., Hinton, G.: Similarity of Neural Network Representations Revisited. In: International Conference on Machine Learning (ICML), pp. 3519--3529 (2019)
+
+\bibitem{lecun1998gradient}
+LeCun, Y., Bottou, L., Bengio, Y., Haffner, P.: Gradient-based learning applied to document recognition. Proceedings of the IEEE \textbf{86}(11), 2278--2324 (1998)
+
+\bibitem{li2018lwf}
+Li, Z., Hoiem, D.: Learning without Forgetting. IEEE Transactions on Pattern Analysis and Machine Intelligence \textbf{40}(12), 2935--2947 (2018)
+
+\bibitem{ms2021viscosity}
+M S, V.M., Menon, V.: Measuring Viscosity of Fluids: A Deep Learning Approach Using a CNN-RNN Architecture. In: ACM International Conference on AI-ML-Systems, pp. 1--5 (2021)
+
+\bibitem{mccloskey1989catastrophic}
+McCloskey, M., Cohen, N.J.: Catastrophic Interference in Connectionist Networks: The Sequential Learning Problem. Psychology of Learning and Motivation \textbf{24}, 109--165 (1989)
+
+\bibitem{prabhu2020gdumb}
+Prabhu, A., Torr, P.H., Dokania, P.K.: GDumb: A Simple Approach that Questions Our Progress in Continual Learning. In: European Conference on Computer Vision (ECCV), pp. 524--540 (2020)
+
+\bibitem{rebuffi2017icarl}
+Rebuffi, S.-A., Kolesnikov, A., Sperl, G., Lampert, C.H.: iCaRL: Incremental Classifier and Representation Learning. In: IEEE Conference on Computer Vision and Pattern Recognition (CVPR), pp. 2001--2010 (2017)
+
+\bibitem{rolnick2019experience}
+Rolnick, D., Ahuja, A., Schwarz, J., Lillicrap, T., Wayne, G.: Experience Replay for Continual Learning. In: Advances in Neural Information Processing Systems (NeurIPS), vol. 32, pp. 826--837 (2019)
+
+\bibitem{sheshadri2025continual}
+Sheshadri, S.K., Kumar, P., Menon, V.: A Novel Approach to Continual Knowledge Transfer in Multilingual Neural Machine Translation Using Autoregressive and Non-Autoregressive Models for Indic Languages. IEEE Access \textbf{13}, 89775--89810 (2025)
+
+\bibitem{sheshadri2023voyage}
+Sheshadri, S.K., Kumar, P., Menon, V.: A Voyage on Neural Machine Translation for Indic Languages. Procedia Computer Science \textbf{218}, 2694--2712 (2023)
+
+\bibitem{shi2023udil}
+Shi, H., Wang, H.: A Unified Approach to Domain Incremental Learning with Memory: Theory and Algorithm. In: Advances in Neural Information Processing Systems (NeurIPS), vol. 36, pp. 63892--63905 (2023)
+
+\bibitem{smith2023coda}
+Smith, J.S., Hsu, Y.-C., Zhang, L., Hua, Y., Kira, Z.: CODA-Prompt: COntinual Decomposed Attention-based Prompting for Rehearsal-Free Continual Learning. In: IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR), pp. 7949--7958 (2023)
+
+\bibitem{sokar2021spacenet}
+Sokar, G., Mocanu, D.C., Mocanu, E., Myronenko, A., Peck, C.C.: SpaceNet: Make Free Space for Continual Learning. Neurocomputing \textbf{439}, 1--11 (2021)
+
+\bibitem{sony2024cerebral}
+Sony, M.S., Saji, A., Menon, V.: Deep Learning Based Generation of Cerebral Blood Flow CT Perfusion Images from Non-Contrast CT Scans of Ischemic Stroke Patients. In: IEEE 21st India Council International Conference (INDICON), pp. 1--6 (2024)
+
+\bibitem{vinayakumar2019intrusion}
+Vinayakumar, R., Soman, K.P., Poornachandran, P.: Deep Learning Approach for Intelligent Intrusion Detection System. IEEE Access \textbf{7}, 41525--41550 (2019)
+
+\bibitem{wang2022foster}
+Wang, F.-Y., Zhou, D.-W., Ye, H.-J., Zhan, D.-C.: FOSTER: Feature boosting and compression for class-incremental learning. In: European Conference on Computer Vision (ECCV), pp. 398--414 (2022)
+
+\bibitem{wang2024survey}
+Wang, L., Zhang, X., Su, H., Zhu, J.: A Comprehensive Survey of Continual Learning: Theory, Method and Application. IEEE Transactions on Pattern Analysis and Machine Intelligence \textbf{46}(8), 5362--5383 (2024)
+
+\bibitem{wang2022dualprompt}
+Wang, Z., Zhang, Z., Ebrahimi, S., Sun, R., Zhang, H., Lee, C.-Y., Ren, X., Su, H., Perot, V., Pfister, T.: DualPrompt: Complementary Prompting for Rehearsal-Free Continual Learning. In: European Conference on Computer Vision (ECCV), pp. 631--648 (2022)
+
+\bibitem{wang2022learning}
+Wang, Z., Zhang, Z., Lee, C.-Y., Zhang, H., Sun, R., Ren, X., Su, H., Perot, V., Pfister, T.: Learning to Prompt for Continual Learning. In: IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR), pp. 139--149 (2022)
+
+\bibitem{zenke2017si}
+Zenke, F., Poole, B., Ganguli, S.: Continual Learning Through Synaptic Intelligence. In: International Conference on Machine Learning (ICML), pp. 3987--3995 (2017)
+
+\bibitem{zhang2023slca}
+Zhang, G., Wang, L., Kang, G., Chen, L., Wei, Y.: SLCA: Slow Learner with Classifier Alignment for Continual Learning on a Pre-trained Model. In: IEEE/CVF International Conference on Computer Vision (ICCV), pp. 19148--19158 (2023)
+
+\bibitem{zhou2024survey}
+Zhou, D.-W., Wang, Q.-W., Qi, Z.-H., Ye, H.-J., Zhan, D.-C., Liu, Z.: Class-Incremental Learning: A Survey. IEEE Transactions on Pattern Analysis and Machine Intelligence \textbf{46}(12), 9851--9873 (2024)
+
+\bibitem{zhou2024ease}
+Zhou, D.-W., Sun, H.-L., Ye, H.-J., Zhan, D.-C.: Expandable Subspace Ensemble for Pre-Trained Model-Based Class-Incremental Learning. In: IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR), pp. 23554--23564 (2024)
+
+\end{thebibliography}
+
+\end{document}

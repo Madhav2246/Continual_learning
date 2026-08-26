@@ -1,0 +1,167 @@
+[
+  {
+    "dataset": "cifar",
+    "method": "er",
+    "total_parameters": 11220132,
+    "trainable_parameters": 11220132,
+    "auxiliary_parameters": 0,
+    "peak_gpu_memory_mb": 711.74,
+    "inference_latency_batch128_ms": 45.453,
+    "replay_buffer_capacity": 10000,
+    "replay_storage_mb": 29.3
+  },
+  {
+    "dataset": "cifar",
+    "method": "derpp",
+    "total_parameters": 11220132,
+    "trainable_parameters": 11220132,
+    "auxiliary_parameters": 0,
+    "peak_gpu_memory_mb": 709.99,
+    "inference_latency_batch128_ms": 45.664,
+    "replay_buffer_capacity": 10000,
+    "replay_storage_mb": 29.3
+  },
+  {
+    "dataset": "cifar",
+    "method": "ours_no_feat",
+    "total_parameters": 11220132,
+    "trainable_parameters": 11220132,
+    "auxiliary_parameters": 0,
+    "peak_gpu_memory_mb": 836.94,
+    "inference_latency_batch128_ms": 45.663,
+    "replay_buffer_capacity": 10000,
+    "replay_storage_mb": 29.3
+  },
+  {
+    "dataset": "cifar",
+    "method": "ours_no_ewc",
+    "total_parameters": 11220132,
+    "trainable_parameters": 11220132,
+    "auxiliary_parameters": 0,
+    "peak_gpu_memory_mb": 837.44,
+    "inference_latency_batch128_ms": 45.754,
+    "replay_buffer_capacity": 10000,
+    "replay_storage_mb": 29.3
+  },
+  {
+    "dataset": "cifar",
+    "method": "ours",
+    "total_parameters": 11220132,
+    "trainable_parameters": 11220132,
+    "auxiliary_parameters": 0,
+    "peak_gpu_memory_mb": 837.31,
+    "inference_latency_batch128_ms": 45.359,
+    "replay_buffer_capacity": 10000,
+    "replay_storage_mb": 29.3
+  },
+  {
+    "dataset": "tiny",
+    "method": "er",
+    "total_parameters": 11271432,
+    "trainable_parameters": 11271432,
+    "auxiliary_parameters": 0,
+    "peak_gpu_memory_mb": 2467.38,
+    "inference_latency_batch128_ms": 171.444,
+    "replay_buffer_capacity": 12000,
+    "replay_storage_mb": 140.62
+  },
+  {
+    "dataset": "tiny",
+    "method": "derpp",
+    "total_parameters": 11271432,
+    "trainable_parameters": 11271432,
+    "auxiliary_parameters": 0,
+    "peak_gpu_memory_mb": 2467.38,
+    "inference_latency_batch128_ms": 171.835,
+    "replay_buffer_capacity": 12000,
+    "replay_storage_mb": 140.62
+  },
+  {
+    "dataset": "tiny",
+    "method": "ours_no_feat",
+    "total_parameters": 11271432,
+    "trainable_parameters": 11271432,
+    "auxiliary_parameters": 0,
+    "peak_gpu_memory_mb": 3039.13,
+    "inference_latency_batch128_ms": 172.165,
+    "replay_buffer_capacity": 12000,
+    "replay_storage_mb": 140.62
+  },
+  {
+    "dataset": "tiny",
+    "method": "ours_no_ewc",
+    "total_parameters": 11271432,
+    "trainable_parameters": 11271432,
+    "auxiliary_parameters": 0,
+    "peak_gpu_memory_mb": 3039.13,
+    "inference_latency_batch128_ms": 172.693,
+    "replay_buffer_capacity": 12000,
+    "replay_storage_mb": 140.62
+  },
+  {
+    "dataset": "tiny",
+    "method": "ours",
+    "total_parameters": 11271432,
+    "trainable_parameters": 11271432,
+    "auxiliary_parameters": 0,
+    "peak_gpu_memory_mb": 3039.13,
+    "inference_latency_batch128_ms": 172.9,
+    "replay_buffer_capacity": 12000,
+    "replay_storage_mb": 140.62
+  },
+  {
+    "dataset": "mnist",
+    "method": "er",
+    "total_parameters": 50186,
+    "trainable_parameters": 50186,
+    "auxiliary_parameters": 0,
+    "peak_gpu_memory_mb": 59.86,
+    "inference_latency_batch128_ms": 1.208,
+    "replay_buffer_capacity": 2000,
+    "replay_storage_mb": 1.5
+  },
+  {
+    "dataset": "mnist",
+    "method": "derpp",
+    "total_parameters": 50186,
+    "trainable_parameters": 50186,
+    "auxiliary_parameters": 0,
+    "peak_gpu_memory_mb": 59.86,
+    "inference_latency_batch128_ms": 1.227,
+    "replay_buffer_capacity": 2000,
+    "replay_storage_mb": 1.5
+  },
+  {
+    "dataset": "mnist",
+    "method": "ours_no_feat",
+    "total_parameters": 50186,
+    "trainable_parameters": 50186,
+    "auxiliary_parameters": 0,
+    "peak_gpu_memory_mb": 73.9,
+    "inference_latency_batch128_ms": 1.226,
+    "replay_buffer_capacity": 2000,
+    "replay_storage_mb": 1.5
+  },
+  {
+    "dataset": "mnist",
+    "method": "ours_no_ewc",
+    "total_parameters": 50186,
+    "trainable_parameters": 50186,
+    "auxiliary_parameters": 0,
+    "peak_gpu_memory_mb": 73.9,
+    "inference_latency_batch128_ms": 1.228,
+    "replay_buffer_capacity": 2000,
+    "replay_storage_mb": 1.5
+  },
+  {
+    "dataset": "mnist",
+    "method": "ours",
+    "total_parameters": 50186,
+    "trainable_parameters": 50186,
+    "auxiliary_parameters": 0,
+    "peak_gpu_memory_mb": 73.9,
+    "inference_latency_batch128_ms": 1.225,
+    "replay_buffer_capacity": 2000,
+    "replay_storage_mb": 1.5
+  }
+]

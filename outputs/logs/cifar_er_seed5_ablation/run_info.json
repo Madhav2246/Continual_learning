@@ -1,0 +1,11 @@
+{
+  "dataset": "cifar",
+  "method": "er",
+  "seed": 5,
+  "source_log_dir": "outputs\\logs\\cifar_er_seed5_20260609_021614",
+  "summary": {
+    "final_avg_accuracy": 10.9,
+    "backward_transfer": -82.41111111111111,
+    "forward_transfer": 0.0
+  }
+}
